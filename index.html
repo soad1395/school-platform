@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>منصة متكاملة</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+body { font-family: Arial; background:#eef3ef; padding:20px; }
+h2 { text-align:center; }
+.box { background:white; padding:15px; margin-top:10px; border-radius:10px; }
+button { padding:10px; margin-top:5px; background:#2f855a; color:white; border:none; }
+input, textarea { width:100%; padding:8px; margin-top:5px; }
+</style>
+</head>
+
+<body>
+
+<h2>📊 منصة تحليل النتائج المتكاملة</h2>
+
+<div class="box">
+<h3>📌 البيانات الأساسية</h3>
+<input id="school" placeholder="اسم المدرسة">
+<input id="teacher" placeholder="اسم المعلمة">
+<input id="principal" placeholder="اسم المديرة">
+</div>
+
+<div class="box">
+<h3>👩‍🎓 الطالبات</h3>
+<textarea id="names" placeholder="كل اسم في سطر"></textarea>
+<button onclick="addStudents()">إضافة</button>
+<div id="students"></div>
+</div>
+
+<div class="box">
+<h3>👨‍👩‍👧 أولياء الأمور</h3>
+<input id="parentName" placeholder="اسم ولي الأمر">
+<input id="parentPhone" placeholder="رقم الجوال">
+<button onclick="saveParent()">حفظ</button>
+<div id="parents"></div>
+</div>
+
+<div class="box">
+<h3>📊 التقارير</h3>
+<button onclick="generateReports()">تحديث</button>
+<div id="reports"></div>
+
+<button onclick="printReport()">🖨️ طباعة</button>
+<button onclick="exportPDF()">📄 PDF</button>
+<button onclick="exportWord()">📝 Word</button>
+</div>
+
+<div class="box">
+<h3>🏆 التكريم</h3>
+<div id="awards"></div>
+</div>
+
+<div class="box">
+<h3>🎯 المسابقات</h3>
+<textarea id="competition"></textarea>
+<button onclick="addCompetition()">إضافة</button>
+<div id="competitions"></div>
+</div>
+
+<div class="box">
+<h3>🎮 الألعاب</h3>
+<a href="https://kahoot.com" target="_blank">Kahoot</a><br>
+<a href="https://quizizz.com" target="_blank">Quizizz</a><br>
+<a href="https://wordwall.net" target="_blank">Wordwall</a><br>
+<a href="https://blooket.com" target="_blank">Blooket</a>
+</div>
+
+<div class="box">
+<h3>🌐 المصادر</h3>
+<a href="https://ien.edu.sa" target="_blank">منصة عين</a><br>
+<a href="https://schools.madrasati.sa" target="_blank">منصة مدرستي</a>
+</div>
+
+<script>
+
+const SUPABASE_URL = "https://YOUR_PROJECT.supabase.co";
+const SUPABASE_KEY = "YOUR_ANON_KEY";
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let students=[];
+
+// تحميل
+async function load(){
+ const {data}=await db.from("students").select("*");
+ students=data||[];
+ render();
+}
+
+// إضافة
+async function addStudents(){
+ let names=document.getElementById("names").value.split("\n");
+ for(let n of names){
+  if(n.trim()) await db.from("students").insert({name:n});
+ }
+ load();
+}
+
+// عرض
+function render(){
+ let html="";
+ students.forEach((s,i)=>{
+  html+=`
+  <div>
+  ${s.name}
+  ف1 <input onchange="save(${i},this.value,1)">
+  ف2 <input onchange="save(${i},this.value,2)">
+  </div>`;
+ });
+ document.getElementById("students").innerHTML=html;
+}
+
+// حفظ درجات
+async function save(i,val,term){
+ let field = term==1?"grade1":"grade2";
+
+ await db.from("students")
+  .update({[field]:val})
+  .eq("id",students[i].id);
+
+ load();
+}
+
+// تحليل
+function calc(val){
+ if(val>=90) return "فوق المتوسط";
+ if(val>=70) return "ضمن المتوسط";
+ return "دون المتوسط";
+}
+
+// التقارير
+function generateReports(){
+ let html="";
+ students.forEach(s=>{
+  let f1=calc(s.grade1||0);
+  let f2=calc(s.grade2||0);
+  let avg=(s.grade1+s.grade2)/2;
+  let final=calc(avg);
+
+  html+=`
+  <div style="border:1px solid #ccc;margin:5px;padding:10px">
+  ${s.name}<br>
+  ف1: ${f1}<br>
+  ف2: ${f2}<br>
+  النهائي: ${final}
+  </div>`;
+
+  if(final==="فوق المتوسط"){
+    document.getElementById("awards").innerHTML += `<div>🏆 ${s.name}</div>`;
+  }
+ });
+
+ document.getElementById("reports").innerHTML=html;
+}
+
+// أولياء الأمور
+function saveParent(){
+ let name=document.getElementById("parentName").value;
+ let phone=document.getElementById("parentPhone").value;
+
+ document.getElementById("parents").innerHTML += `<div>${name} - ${phone}</div>`;
+}
+
+// مسابقات
+function addCompetition(){
+ let c=document.getElementById("competition").value;
+ document.getElementById("competitions").innerHTML += `<div>${c}</div>`;
+}
+
+// طباعة
+function printReport(){
+ window.print();
+}
+
+// PDF
+function exportPDF(){
+ const { jsPDF } = window.jspdf;
+ let doc = new jsPDF();
+ doc.text(document.getElementById("reports").innerText,10,10);
+ doc.save("report.pdf");
+}
+
+// Word
+function exportWord(){
+ let content=document.getElementById("reports").innerHTML;
+ let blob=new Blob([content],{type:"application/msword"});
+ let a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);
+ a.download="report.doc";
+ a.click();
+}
+
+load();
+
+</script>
+
+</body>
+</html>
